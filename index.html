@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ko">
+import React, { useState, useMemo, useEffect } from 'react';
+import { 
+  Smile, 
+  Frown, 
+  Zap, 
+  Wind, 
+  ChevronLeft, 
+  ChevronRight,
+  X,
+  Check,
+  Clock,
+  Trash2,
+  ArrowRight,
+  Cloud,
+  Sun,
+  CloudRain,
+  MapPin
+} from 'lucide-react';
+
+const App = () => {
+  // --- 현재 날짜 및 상태 관리 ---
+  const today = useMemo(() => new Date(2026, 2, 2), []); // 2026년 3월 2일
+  const [viewDate, setViewDate] = useState(new Date(2026, 2, 1)); 
+  
+  // 날씨 및 지역 상태
+  const [selectedCity, setSelectedCity] = useState('전주'); // 기본값을 전주로 설정
+  const [weatherData, setWeatherData] = useState({
+    temp: 10,
+    condition: '비',
+    icon: <CloudRain className="w-5 h-5 text-blue-500" />
+  });
+
+  const cities = [
+    '서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', 
+    '수원', '창원', '전주', '청주', '천안', '강릉', '경주', '제주'
+  ];
+
+  // 기록 데이터 관리
+  const [logs, setLogs] = useState([]);
+  const [monthlyGoal, setMonthlyGoal] = useState({ count: 20, distance: 100 });
+  const [isEditingGoal, setIsEditingGoal] = useState(false);
+  const [goalInput, setGoalInput] = useState({ count: "20", distance: "100" });
+
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [selectedDate, setSelectedDate] = useState(null);
+  const [selectedLog, setSelectedLog] = useState(null);
+  
+  const [newEntry, setNewEntry] = useState({
+    distance: '',
+    hours: '0',
+    minutes: '',
+    emotion: '상쾌함'
+  });
+
+  // 지역별 날씨 데이터 정밀 로직 (전주 비 오는 상황 반영)
+  useEffect(() => {
+    const getWeatherByCity = (city) => {
+      switch(city) {
+        case '전주':
+          return { temp: 9, condition: '비', icon: <CloudRain className="w-5 h-5 text-blue-500" /> };
+        case '서울':
+          return { temp: 7, condition: '맑음', icon: <Sun className="w-5 h-5 text-yellow-400" /> };
+        case '강릉':
+          return { temp: 5, condition: '흐림', icon: <Cloud className="w-5 h-5 text-slate-400" /> };
+        case '제주':
+          return { temp: 14, condition: '구름조금', icon: <Cloud className="w-5 h-5 text-blue-300" /> };
+        default:
+          const conditions = [
+            { cond: '맑음', icon: <Sun className="w-5 h-5 text-yellow-400" /> },
+            { cond: '구름조금', icon: <Cloud className="w-5 h-5 text-blue-300" /> },
+            { cond: '흐림', icon: <Cloud className="w-5 h-5 text-slate-400" /> }
+          ];
+          const hash = city.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+          const mockCond = conditions[hash % conditions.length];
+          return {
+            temp: (hash % 10) + 4,
+            condition: mockCond.cond,
+            icon: mockCond.icon
+          };
+      }
+    };
+
+    setWeatherData(getWeatherByCity(selectedCity));
+  }, [selectedCity]);
+
+  // --- 달력 계산 로직 ---
+  const year = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+  const monthName = new Intl.DateTimeFormat('ko-KR', { month: 'long', year: 'numeric' }).format(viewDate);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstDayOfMonth = new Date(year, month, 1).getDay();
+
+  const changeMonth = (offset) => {
+    setViewDate(new Date(year, month + offset, 1));
+  };
+
+  const getLogForDate = (dateStr) => logs.find(log => log.date === dateStr);
+
+  const getEmotionIcon = (emotion) => {
+    switch (emotion) {
+      case '상쾌함': return <Wind className="w-4 h-4" />;
+      case '힘듦': return <Zap className="w-4 h-4" />;
+      case '명상적': return <Smile className="w-4 h-4" />;
+      case '피곤함': return <Frown className="w-4 h-4" />;
+      default: return null;
+    }
+  };
+
+  // --- 목표 수정 핸들러 ---
+  const handleEditToggle = () => {
+    if (!isEditingGoal) {
+      setGoalInput({
+        count: monthlyGoal.count.toString(),
+        distance: monthlyGoal.distance.toString()
+      });
+    }
+    setIsEditingGoal(!isEditingGoal);
+  };
+
+  const handleSaveGoal = () => {
+    const newCount = parseInt(goalInput.count);
+    const newDistance = parseFloat(goalInput.distance);
+
+    if (!isNaN(newCount) && !isNaN(newDistance)) {
+      setMonthlyGoal({ count: newCount, distance: newDistance });
+      setIsEditingGoal(false);
+    }
+  };
+
+  // --- 기록 관련 핸들러 ---
+  const handleDayClick = (day) => {
+    const dateStr = `${year}-${(month + 1).toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+    const existingLog = getLogForDate(dateStr);
+    if (existingLog) {
+      setSelectedLog(existingLog);
+    } else {
+      setSelectedDate(dateStr);
+      setShowAddModal(true);
+    }
+  };
+
+  const handleAddLog = () => {
+    if (!newEntry.distance || !newEntry.minutes) return;
+    const logData = {
+      date: selectedDate,
+      distance: parseFloat(newEntry.distance),
+      duration: {
+        hours: parseInt(newEntry.hours) || 0,
+        minutes: parseInt(newEntry.minutes) || 0
+      },
+      emotion: newEntry.emotion
+    };
+    setLogs([...logs, logData]);
+    setShowAddModal(false);
+    setNewEntry({ distance: '', hours: '0', minutes: '', emotion: '상쾌함' });
+  };
+
+  const handleDeleteLog = (dateStr) => {
+    setLogs(logs.filter(log => log.date !== dateStr));
+    setSelectedLog(null);
+  };
+
+  // --- 이번 달 통계 ---
+  const currentMonthLogs = logs.filter(log => {
+    const logDate = new Date(log.date);
+    return logDate.getFullYear() === year && logDate.getMonth() === month;
+  });
+  const totalDistance = currentMonthLogs.reduce((sum, log) => sum + log.distance, 0);
+  const totalCount = currentMonthLogs.length;
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 pb-24">
+      {/* 1. 상단 헤더 및 프로그레스 바 */}
+      <header className="max-w-md mx-auto mb-8 bg-slate-900/80 p-6 rounded-[2.5rem] border border-slate-800 shadow-2xl backdrop-blur-2xl relative overflow-hidden transition-all duration-500">
+        <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 blur-[60px] rounded-full -mr-16 -mt-16"></div>
+        
+        <div className="flex justify-between items-center mb-6">
+          <div>
+            <h1 className="text-2xl font-black bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent italic tracking-tighter uppercase leading-none">
+              RUN TRACE
+            </h1>
+            <p className="text-slate-500 text-[10px] font-bold tracking-[0.2em] uppercase mt-1">Goal Tracker</p>
+          </div>
+          
+          <button 
+            onClick={handleEditToggle}
+            className={`px-4 py-2 rounded-xl transition-all duration-300 text-[11px] font-black uppercase tracking-wider italic flex items-center gap-2
+              ${isEditingGoal 
+                ? 'bg-red-500/20 text-red-400 border border-red-500/30 shadow-[0_0_15px_rgba(239,68,68,0.2)]' 
+                : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 shadow-lg shadow-emerald-500/5'}`}
+          >
+            {isEditingGoal ? (
+              <>취소하기 <X className="w-3.5 h-3.5" /></>
+            ) : (
+              <>이번달 목표 입력 <ArrowRight className="w-3.5 h-3.5" /></>
+            )}
+          </button>
+        </div>
+
+        {isEditingGoal ? (
+          <div className="space-y-5 animate-in fade-in slide-in-from-top-4 duration-300 py-2">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="text-[11px] text-slate-400 font-black ml-1 italic uppercase tracking-tighter">Goal Count (회)</label>
+                <input 
+                  type="number"
+                  value={goalInput.count}
+                  onChange={(e) => setGoalInput({...goalInput, count: e.target.value})}
+                  className="w-full bg-slate-950 border-2 border-slate-800 rounded-2xl px-4 py-3 text-lg font-black text-emerald-400 focus:outline-none focus:border-emerald-500 transition-all shadow-inner"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-[11px] text-slate-400 font-black ml-1 italic uppercase tracking-tighter">Goal Dist (km)</label>
+                <input 
+                  type="number"
+                  value={goalInput.distance}
+                  onChange={(e) => setGoalInput({...goalInput, distance: e.target.value})}
+                  className="w-full bg-slate-950 border-2 border-slate-800 rounded-2xl px-4 py-3 text-lg font-black text-cyan-400 focus:outline-none focus:border-cyan-500 transition-all shadow-inner"
+                />
+              </div>
+            </div>
+            <button 
+              onClick={handleSaveGoal}
+              className="w-full py-4 bg-emerald-600 hover:bg-emerald-500 rounded-[1.4rem] font-black text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-lg shadow-emerald-900/40 border-b-4 border-emerald-700 active:border-b-0 uppercase italic"
+            >
+              <Check className="w-5 h-5" /> 목표 저장 및 적용
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            <div>
+              <div className="flex justify-between items-end mb-2">
+                <span className="text-xs font-bold text-slate-400 italic uppercase tracking-wider">Monthly Progress</span>
+                <span className="text-xl font-black text-emerald-400">
+                  {monthlyGoal.distance > 0 ? Math.round((totalDistance / monthlyGoal.distance) * 100) : 0}%
+                </span>
+              </div>
+              <div className="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-slate-800 shadow-inner">
+                <div 
+                  className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 rounded-full transition-all duration-1000 shadow-[0_0_15px_rgba(16,185,129,0.5)]" 
+                  style={{ width: `${monthlyGoal.distance > 0 ? Math.min(100, (totalDistance / monthlyGoal.distance) * 100) : 0}%` }}
+                />
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <div className="flex-1 bg-slate-950 rounded-2xl p-4 border border-slate-800/80 shadow-lg">
+                <p className="text-[10px] text-slate-500 font-bold mb-1 italic uppercase tracking-widest">Runs</p>
+                <p className="text-xl font-black">{totalCount} <span className="text-xs font-bold text-slate-600">/ {monthlyGoal.count}</span></p>
+              </div>
+              <div className="flex-1 bg-slate-950 rounded-2xl p-4 border border-slate-800/80 shadow-lg">
+                <p className="text-[10px] text-slate-500 font-bold mb-1 italic uppercase tracking-widest">Distance</p>
+                <p className="text-xl font-black text-cyan-400 tracking-tighter">
+                  {totalDistance.toFixed(1)} 
+                  <span className="text-xs font-bold text-slate-600 ml-1">/ {monthlyGoal.distance} <small className="text-[9px]">km</small></span>
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* 2. 지역 선택 및 날씨 섹션 */}
+      <div className="max-w-md mx-auto mb-6 px-4">
+        <div className="bg-slate-900/50 border border-slate-800 rounded-3xl p-4 flex items-center justify-between shadow-xl">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-slate-800 rounded-xl text-emerald-400">
+              <MapPin className="w-4 h-4" />
+            </div>
+            <div className="relative group">
+              <select 
+                value={selectedCity}
+                onChange={(e) => setSelectedCity(e.target.value)}
+                className="bg-transparent text-sm font-bold text-slate-200 focus:outline-none appearance-none pr-6 cursor-pointer"
+              >
+                {cities.map(city => <option key={city} value={city} className="bg-slate-900">{city}</option>)}
+              </select>
+              <div className="absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500">
+                <ChevronRight className="w-3 h-3 rotate-90" />
+              </div>
+            </div>
+          </div>
+          
+          <div className="flex items-center gap-3 border-l border-slate-800 pl-4">
+            <div className="flex flex-col items-end">
+              <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider italic">Current Weather</span>
+              <span className={`text-sm font-black ${weatherData.condition === '비' ? 'text-blue-400' : 'text-white'}`}>
+                {weatherData.temp}°C {weatherData.condition}
+              </span>
+            </div>
+            <div className={`p-2 bg-slate-800/80 rounded-2xl shadow-inner ${weatherData.condition === '비' ? 'animate-pulse' : ''}`}>
+              {weatherData.icon}
+            </div>
+          </div>
+        </div>
+        
+        {/* 달리기 추천 메시지 */}
+        <div className="mt-3 text-center">
+          <p className="text-[11px] font-bold italic transition-colors duration-500">
+            {weatherData.condition === '비' ? (
+              <span className="text-blue-400 underline decoration-blue-400/30 underline-offset-4">오늘은 비가 오네요! 실내 트레이닝을 권장합니다 ☔</span>
+            ) : weatherData.temp < 5 ? (
+              <span className="text-cyan-400">날씨가 꽤 춥네요! 웜업 필수 ❄️</span>
+            ) : (
+              <span className="text-emerald-500/80">달리기 딱 좋은 날씨입니다! 지금 나가볼까요? 👟</span>
+            )}
+          </p>
+        </div>
+      </div>
+
+      {/* 3. 캘린더 섹션 */}
+      <section className="max-w-md mx-auto">
+        <div className="flex items-center justify-between mb-6 px-4">
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-black tracking-tight italic uppercase flex items-center gap-2">
+              <span className="text-emerald-500">#</span> {monthName}
+            </h2>
+            <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-900 border border-slate-800 rounded-full animate-pulse-subtle">
+               {weatherData.icon}
+               <span className="text-[10px] font-black text-slate-300">{weatherData.temp}°</span>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={() => changeMonth(-1)} className="p-2.5 rounded-full bg-slate-900 border border-slate-800 hover:bg-slate-800 transition-colors">
+              <ChevronLeft className="w-4 h-4 text-slate-400" />
+            </button>
+            <button onClick={() => changeMonth(1)} className="p-2.5 rounded-full bg-slate-900 border border-slate-800 hover:bg-slate-800 transition-colors">
+              <ChevronRight className="w-4 h-4 text-slate-400" />
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-7 gap-2 px-1">
+          {['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map(d => (
+            <div key={d} className="text-center text-[10px] text-slate-600 font-black mb-2 tracking-tighter italic">{d}</div>
+          ))}
+          
+          {Array.from({ length: firstDayOfMonth }).map((_, i) => (
+            <div key={`empty-${i}`} className="aspect-square" />
+          ))}
+
+          {Array.from({ length: daysInMonth }).map((_, i) => {
+            const day = i + 1;
+            const dateStr = `${year}-${(month + 1).toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+            const log = getLogForDate(dateStr);
+            const isToday = today.getFullYear() === year && today.getMonth() === month && today.getDate() === day;
+            
+            const getDayEmoji = () => {
+              if (log) {
+                if (log.distance >= 10) return '🏃‍♂️'; // 10km 이상은 남성 러너 (더 역동적)
+                if (log.distance >= 5) return '🏃';   // 5km 이상은 일반 러너
+                return '🏃‍♀️';                        // 그 외는 여성 러너 (귀여운 캐릭터 분산)
+              }
+              if (isToday) return '👀';
+              const pastDate = new Date(year, month, day);
+              if (pastDate < today) return '💤';
+              return '😶';
+            };
+
+            return (
+              <div 
+                key={day} 
+                className={`relative aspect-square rounded-[1.4rem] flex flex-col items-center justify-center border transition-all duration-300
+                  ${log ? 'bg-emerald-500/15 border-emerald-500/40 shadow-[inset_0_0_12px_rgba(16,185,129,0.1)]' : 'bg-slate-900/40 border-slate-800/40'}
+                  ${isToday && !log ? 'ring-2 ring-emerald-500/50 scale-105 z-10' : ''}
+                  cursor-pointer active:scale-90 group overflow-hidden hover:border-slate-600
+                `}
+                onClick={() => handleDayClick(day)}
+              >
+                <span className={`text-[9px] absolute top-2 left-2.5 font-bold 
+                  ${log ? 'text-emerald-400' : isToday ? 'text-emerald-500' : 'text-slate-700'}`}
+                >
+                  {day}
+                </span>
+                <div className={`text-2xl transition-transform duration-300 group-hover:scale-125 
+                  ${log ? 'animate-bounce-subtle drop-shadow-sm' : 'opacity-25 grayscale filter'}`}
+                >
+                  {getDayEmoji()}
+                </div>
+                {log && <div className="absolute bottom-2 w-5 h-1 bg-emerald-500/40 rounded-full blur-[2px]" />}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 4. 모달 및 팝업 */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/90 backdrop-blur-md">
+          <div className="bg-slate-900 w-full max-w-sm rounded-[2.5rem] border border-slate-800 shadow-2xl animate-in slide-in-from-bottom-10">
+            <div className="p-8 text-slate-100">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-xl font-black italic uppercase tracking-tighter">New Record <span className="text-emerald-500 ml-1 text-sm font-bold tracking-normal">[{selectedDate}]</span></h2>
+                <button onClick={() => setShowAddModal(false)} className="text-slate-500 hover:text-white transition-colors"><X /></button>
+              </div>
+              <div className="space-y-6">
+                <div>
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 block italic">Distance (KM)</label>
+                  <input 
+                    autoFocus
+                    type="number" step="0.1" placeholder="0.0"
+                    value={newEntry.distance}
+                    onChange={(e) => setNewEntry({...newEntry, distance: e.target.value})}
+                    className="w-full bg-transparent border-b-2 border-slate-800 text-4xl font-black focus:outline-none focus:border-emerald-500 transition-colors py-2 italic text-emerald-400"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 block italic">Duration</label>
+                  <div className="flex items-end gap-3">
+                    <div className="flex-1 flex items-center gap-2 border-b-2 border-slate-800 focus-within:border-emerald-500 transition-colors">
+                      <input 
+                        type="number" placeholder="0"
+                        value={newEntry.hours}
+                        onChange={(e) => setNewEntry({...newEntry, hours: e.target.value})}
+                        className="w-full bg-transparent text-3xl font-black py-2 focus:outline-none text-center italic"
+                      />
+                      <span className="text-slate-600 font-bold text-xs uppercase italic">Hr</span>
+                    </div>
+                    <div className="flex-1 flex items-center gap-2 border-b-2 border-slate-800 focus-within:border-emerald-500 transition-colors">
+                      <input 
+                        type="number" placeholder="0"
+                        value={newEntry.minutes}
+                        onChange={(e) => setNewEntry({...newEntry, minutes: e.target.value})}
+                        className="w-full bg-transparent text-3xl font-black py-2 focus:outline-none text-center italic"
+                      />
+                      <span className="text-slate-600 font-bold text-xs uppercase italic">Min</span>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3 block italic">Condition</label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {['상쾌함', '힘듦', '명상적', '피곤함'].map(emotion => (
+                      <button 
+                        key={emotion}
+                        onClick={() => setNewEntry({...newEntry, emotion})}
+                        className={`flex flex-col items-center gap-1.5 p-2.5 rounded-2xl border transition-all
+                          ${newEntry.emotion === emotion ? 'bg-emerald-600 border-emerald-400 text-white shadow-lg shadow-emerald-900/30' : 'bg-slate-800/50 border-slate-700 text-slate-500'}
+                        `}
+                      >
+                        {getEmotionIcon(emotion)}
+                        <span className="text-[9px] font-bold">{emotion}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button 
+                  onClick={handleAddLog}
+                  className="w-full py-4 bg-emerald-600 hover:bg-emerald-500 rounded-2xl font-black text-lg active:scale-95 transition-all mt-2 shadow-lg shadow-emerald-900/40 uppercase tracking-tighter italic border-b-4 border-emerald-800 active:border-b-0"
+                >
+                  Save Record
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {selectedLog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/95 backdrop-blur-lg">
+          <div className="bg-slate-900 w-full max-w-sm rounded-[3rem] overflow-hidden border border-slate-800 shadow-2xl animate-in zoom-in-95">
+            <div className="relative aspect-[1/1.1] bg-slate-800 overflow-hidden">
+               <img src="https://images.unsplash.com/photo-1571008887538-b36bb32f4571?auto=format&fit=crop&q=80&w=600" alt="Running Activity" className="w-full h-full object-cover opacity-30" />
+              <div className="absolute inset-0 p-8 flex flex-col justify-between">
+                <div className="flex justify-between items-start">
+                  <div className="bg-emerald-500 text-black px-3 py-1 rounded-full text-xs font-black italic uppercase tracking-tighter shadow-lg">Victory</div>
+                  <button onClick={() => setSelectedLog(null)} className="p-2 bg-white/10 rounded-full text-white backdrop-blur-md border border-white/20"><X className="w-4 h-4" /></button>
+                </div>
+                <div className="flex flex-col items-center">
+                  <div className="text-7xl mb-4 drop-shadow-[0_15px_15px_rgba(0,0,0,0.6)] animate-bounce-subtle">
+                    {selectedLog.distance >= 10 ? '🏃‍♂️' : selectedLog.distance >= 5 ? '🏃' : '🏃‍♀️'}
+                  </div>
+                  <p className="text-6xl font-black italic text-white leading-none mb-2 tracking-tighter">
+                    {selectedLog.distance} <span className="text-xl not-italic text-emerald-400">KM</span>
+                  </p>
+                  <div className="flex items-center gap-2 text-white/90 font-bold bg-white/5 border border-white/10 px-4 py-2 rounded-2xl backdrop-blur-xl">
+                    <Clock className="w-4 h-4 text-emerald-400" />
+                    <span className="text-base tracking-tight italic">
+                      {selectedLog.duration.hours > 0 ? `${selectedLog.duration.hours}h ` : ''}{selectedLog.duration.minutes}m
+                    </span>
+                  </div>
+                </div>
+                <div className="flex justify-between items-center text-white/40 text-[10px] font-black uppercase tracking-[0.2em] border-t border-white/5 pt-4">
+                  <span>{selectedLog.date}</span>
+                  <span>{selectedLog.emotion}</span>
+                </div>
+              </div>
+            </div>
+            <div className="p-6 space-y-3">
+               <button 
+                onClick={() => handleDeleteLog(selectedLog.date)}
+                className="w-full py-4 bg-red-950/20 border border-red-900/40 rounded-2xl font-bold flex items-center justify-center gap-2 text-sm text-red-500 hover:bg-red-900/30 transition-colors"
+              >
+                <Trash2 className="w-4 h-4" /> 기록 삭제
+              </button>
+               <button onClick={() => setSelectedLog(null)} className="w-full py-4 bg-emerald-600 rounded-2xl font-black text-sm text-white hover:bg-emerald-500 transition-colors shadow-lg shadow-emerald-900/30">
+                활동 닫기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <style dangerouslySetInnerHTML={{ __html: `
+        @keyframes bounce-subtle {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-5px); }
+        }
+        @keyframes pulse-subtle {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.8; transform: scale(0.98); }
+        }
+        .animate-bounce-subtle {
+          animation: bounce-subtle 2s infinite ease-in-out;
+        }
+        .animate-pulse-subtle {
+          animation: pulse-subtle 3s infinite ease-in-out;
+        }
+      `}} />
+    </div>
+  );
+};
+
+export default App;
